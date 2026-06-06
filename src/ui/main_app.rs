@@ -38,9 +38,22 @@ pub fn app(cx: &mut RenderCx) -> Element {
         let v = system::get_pc_manager_version();
         let bv = system::get_pc_manager_beta_version();
         match (v, bv) {
-            (Some(v), Some(bv)) => format!("{}: {} (Beta: {})", translator.translate("current_pc_manager_version"), v, bv),
-            (Some(v), None) => format!("{}: {}", translator.translate("current_pc_manager_version"), v),
-            (None, Some(bv)) => format!("{}: {}", translator.translate("current_pc_manager_beta_version"), bv),
+            (Some(v), Some(bv)) => format!(
+                "{}: {} (Beta: {})",
+                translator.translate("current_pc_manager_version"),
+                v,
+                bv
+            ),
+            (Some(v), None) => format!(
+                "{}: {}",
+                translator.translate("current_pc_manager_version"),
+                v
+            ),
+            (None, Some(bv)) => format!(
+                "{}: {}",
+                translator.translate("current_pc_manager_beta_version"),
+                bv
+            ),
             (None, None) => translator.translate("cannot_read_pc_manager_version"),
         }
     };
@@ -54,24 +67,28 @@ pub fn app(cx: &mut RenderCx) -> Element {
         "main" => main_page(
             &translator,
             &set_output_text,
+            &output_text,
             main_idx,
             &set_main_idx,
         ),
         "install" => install_page(
             &translator,
             &set_output_text,
+            &output_text,
             install_idx,
             &set_install_idx,
         ),
         "uninstall" => uninstall_page(
             &translator,
             &set_output_text,
+            &output_text,
             uninstall_idx,
             &set_uninstall_idx,
         ),
         "other" => other_page(
             &translator,
             &set_output_text,
+            &output_text,
             other_idx,
             &set_other_idx,
         ),
@@ -88,13 +105,13 @@ pub fn app(cx: &mut RenderCx) -> Element {
         "MSPCManagerHelper Beta v0.3.0{}",
         if is_admin { " (Administrator)" } else { "" }
     ))
-        .pane_toggle_button_visible(true)
-        .back_button_visible(false)
-        .on_pane_toggle_requested({
-            let set = set_pane_open;
-            move || set.call(!is_pane_open)
-        })
-        .tall(true);
+    .pane_toggle_button_visible(true)
+    .back_button_visible(false)
+    .on_pane_toggle_requested({
+        let set = set_pane_open;
+        move || set.call(!is_pane_open)
+    })
+    .tall(true);
 
     let nav_view = NavigationView::new(nav_items, content)
         .selected_tag(&*nav_tag_val)
@@ -122,34 +139,54 @@ fn home_page(
     is_admin: bool,
     output_text: &str,
 ) -> Element {
-    vstack((
-        text_block(t.translate("home_page"))
-            .font_size(24.0)
-            .bold(),
-        text_block(version_text),
-        text_block(system_req),
-        text_block(format!(
-            "{}: {}",
-            t.translate("run_as_administrator"),
-            if is_admin { "Yes" } else { "No" }
-        )),
+    let root = grid((
+        vstack((
+            text_block(t.translate("home_page")).font_size(28.0).bold(),
+            text_block(version_text)
+                .horizontal_alignment(HorizontalAlignment::Left)
+                .max_width(600.0)
+                .opacity(0.7)
+                .wrap(),
+        ))
+            .spacing(8.0)
+            .grid_row(0),
+        text_block(system_req).grid_row(1),
         if !output_text.is_empty() {
-            let el: Element = scroll_viewer(text_block(output_text).font_family("Consolas"))
-                .height(200.0)
-                .into();
-            el
+            grid((
+                scroll_viewer(text_block(output_text).font_family("Consolas"))
+                    .height(200.0)
+                    .grid_row(1),
+            ))
+                .rows([GridLength::Auto, GridLength::Star(1.0)])
+                .columns([GridLength::Star(1.0)])
+                .row_spacing(8.0)
+                .grid_row(2)
         } else {
-            text_block(t.translate("notice_select_option")).into()
+            grid(()).grid_row(2)
         },
     ))
-    .spacing(8.0)
-    .padding(Thickness::uniform(16.0))
-    .into()
+        .rows([
+            GridLength::Auto,      // 标题区
+            GridLength::Auto,      // 系统信息区
+            GridLength::Star(1.0), // 输出区
+        ])
+        .columns([GridLength::Star(1.0)])
+        .row_spacing(32.0);
+
+    border(root)
+        .padding(Thickness {
+            left: 36.0,
+            top: 40.0,
+            right: 36.0,
+            bottom: 36.0,
+        })
+        .into()
 }
 
 fn main_page(
     t: &Translator,
     set_output: &SetState<String>,
+    output_text: &str,
     selected_idx: i32,
     set_idx: &SetState<i32>,
 ) -> Element {
@@ -165,41 +202,71 @@ fn main_page(
             move |i: i32| set.call(i)
         });
 
-    vstack((
-        text_block(t.translate("main_project"))
-            .font_size(20.0)
-            .bold(),
-        combo,
-        button(t.translate("main_execute_button")).on_click({
-            let t = t.clone();
-            let set = set_output.clone();
-            let idx = selected_idx;
-            let features = features;
-            move || {
-                let result = if idx >= 0 && (idx as usize) < features.len() {
-                    let sel = &features[idx as usize];
-                    if *sel == t.translate("repair_pc_manager") {
-                        main_feature::repair_pc_manager(&t)
-                    } else if *sel == t.translate("get_pc_manager_logs") {
-                        main_feature::get_pc_manager_logs(&t)
+    let root = grid((
+        vstack((
+            text_block(t.translate("main_project"))
+                .font_size(28.0)
+                .bold(),
+        ))
+            .spacing(8.0)
+            .grid_row(0),
+        vstack((
+            combo,
+            button(t.translate("main_execute_button")).on_click({
+                let t = t.clone();
+                let set = set_output.clone();
+                let idx = selected_idx;
+                let features = features;
+                move || {
+                    let result = if idx >= 0 && (idx as usize) < features.len() {
+                        let sel = &features[idx as usize];
+                        if *sel == t.translate("repair_pc_manager") {
+                            main_feature::repair_pc_manager(&t)
+                        } else if *sel == t.translate("get_pc_manager_logs") {
+                            main_feature::get_pc_manager_logs(&t)
+                        } else {
+                            t.translate("select_function")
+                        }
                     } else {
                         t.translate("select_function")
-                    }
-                } else {
-                    t.translate("select_function")
-                };
-                set.call(result);
-            }
-        }),
+                    };
+                    set.call(result);
+                }
+            }),
+        ))
+            .spacing(8.0)
+            .grid_row(1),
+        if !output_text.is_empty() {
+            grid((
+                scroll_viewer(text_block(output_text).font_family("Consolas"))
+                    .height(200.0)
+                    .grid_row(1),
+            ))
+                .rows([GridLength::Auto, GridLength::Star(1.0)])
+                .columns([GridLength::Star(1.0)])
+                .grid_row(2)
+        } else {
+            grid(()).grid_row(2)
+        },
     ))
-    .spacing(8.0)
-    .padding(Thickness::uniform(16.0))
-    .into()
+        .rows([GridLength::Auto, GridLength::Auto, GridLength::Star(1.0)])
+        .columns([GridLength::Star(1.0)])
+        .row_spacing(32.0);
+
+    border(root)
+        .padding(Thickness {
+            left: 36.0,
+            top: 40.0,
+            right: 36.0,
+            bottom: 36.0,
+        })
+        .into()
 }
 
 fn install_page(
     t: &Translator,
     set_output: &SetState<String>,
+    output_text: &str,
     selected_idx: i32,
     set_idx: &SetState<i32>,
 ) -> Element {
@@ -220,51 +287,81 @@ fn install_page(
             move |i: i32| set.call(i)
         });
 
-    vstack((
-        text_block(t.translate("install_project"))
-            .font_size(20.0)
-            .bold(),
-        combo,
-        button(t.translate("main_execute_button")).on_click({
-            let t = t.clone();
-            let set = set_output.clone();
-            let idx = selected_idx;
-            let features = features;
-            move || {
-                let result = if idx >= 0 && (idx as usize) < features.len() {
-                    let sel = &features[idx as usize];
-                    if *sel == t.translate("download_from_winget") {
-                        installation_feature::download_from_winget(&t)
-                    } else if *sel == t.translate("download_from_msstore") {
-                        installation_feature::download_from_msstore(&t)
-                    } else if *sel == t.translate("install_for_all_users") {
-                        installation_feature::install_for_all_users(&t)
-                    } else if *sel == t.translate("install_for_current_user") {
-                        installation_feature::install_for_current_user(&t)
-                    } else if *sel == t.translate("reinstall_pc_manager") {
-                        installation_feature::reinstall_pc_manager(&t)
-                    } else if *sel == t.translate("update_from_application_package") {
-                        installation_feature::update_from_application_package(&t)
-                    } else if *sel == t.translate("install_wv2_runtime") {
-                        installation_feature::install_wv2_runtime(&t)
+    let root = grid((
+        vstack((
+            text_block(t.translate("install_project"))
+                .font_size(28.0)
+                .bold(),
+        ))
+            .spacing(8.0)
+            .grid_row(0),
+        vstack((
+            combo,
+            button(t.translate("main_execute_button")).on_click({
+                let t = t.clone();
+                let set = set_output.clone();
+                let idx = selected_idx;
+                let features = features;
+                move || {
+                    let result = if idx >= 0 && (idx as usize) < features.len() {
+                        let sel = &features[idx as usize];
+                        if *sel == t.translate("download_from_winget") {
+                            installation_feature::download_from_winget(&t)
+                        } else if *sel == t.translate("download_from_msstore") {
+                            installation_feature::download_from_msstore(&t)
+                        } else if *sel == t.translate("install_for_all_users") {
+                            installation_feature::install_for_all_users(&t)
+                        } else if *sel == t.translate("install_for_current_user") {
+                            installation_feature::install_for_current_user(&t)
+                        } else if *sel == t.translate("reinstall_pc_manager") {
+                            installation_feature::reinstall_pc_manager(&t)
+                        } else if *sel == t.translate("update_from_application_package") {
+                            installation_feature::update_from_application_package(&t)
+                        } else if *sel == t.translate("install_wv2_runtime") {
+                            installation_feature::install_wv2_runtime(&t)
+                        } else {
+                            t.translate("select_function")
+                        }
                     } else {
                         t.translate("select_function")
-                    }
-                } else {
-                    t.translate("select_function")
-                };
-                set.call(result);
-            }
-        }),
+                    };
+                    set.call(result);
+                }
+            }),
+        ))
+            .spacing(8.0)
+            .grid_row(1),
+        if !output_text.is_empty() {
+            grid((
+                scroll_viewer(text_block(output_text).font_family("Consolas"))
+                    .height(200.0)
+                    .grid_row(1),
+            ))
+                .rows([GridLength::Auto, GridLength::Star(1.0)])
+                .columns([GridLength::Star(1.0)])
+                .grid_row(2)
+        } else {
+            grid(()).grid_row(2)
+        },
     ))
-    .spacing(8.0)
-    .padding(Thickness::uniform(16.0))
-    .into()
+        .rows([GridLength::Auto, GridLength::Auto, GridLength::Star(1.0)])
+        .columns([GridLength::Star(1.0)])
+        .row_spacing(32.0);
+
+    border(root)
+        .padding(Thickness {
+            left: 36.0,
+            top: 40.0,
+            right: 36.0,
+            bottom: 36.0,
+        })
+        .into()
 }
 
 fn uninstall_page(
     t: &Translator,
     set_output: &SetState<String>,
+    output_text: &str,
     selected_idx: i32,
     set_idx: &SetState<i32>,
 ) -> Element {
@@ -283,47 +380,77 @@ fn uninstall_page(
             move |i: i32| set.call(i)
         });
 
-    vstack((
-        text_block(t.translate("uninstall_project"))
-            .font_size(20.0)
-            .bold(),
-        combo,
-        button(t.translate("main_execute_button")).on_click({
-            let t = t.clone();
-            let set = set_output.clone();
-            let idx = selected_idx;
-            let features = features;
-            move || {
-                let result = if idx >= 0 && (idx as usize) < features.len() {
-                    let sel = &features[idx as usize];
-                    if *sel == t.translate("uninstall_for_all_users_in_dism") {
-                        uninstallation_feature::uninstall_for_all_users_in_dism(&t)
-                    } else if *sel == t.translate("uninstall_for_all_users") {
-                        uninstallation_feature::uninstall_for_all_users(&t)
-                    } else if *sel == t.translate("uninstall_for_current_user") {
-                        uninstallation_feature::uninstall_for_current_user(&t)
-                    } else if *sel == t.translate("uninstall_pc_manager_beta") {
-                        uninstallation_feature::uninstall_pc_manager_beta(&t)
-                    } else if *sel == t.translate("remove_microsoft_edge_webview2_folder") {
-                        uninstallation_feature::remove_edge_webview2_folder(&t)
+    let root = grid((
+        vstack((
+            text_block(t.translate("uninstall_project"))
+                .font_size(28.0)
+                .bold(),
+        ))
+            .spacing(8.0)
+            .grid_row(0),
+        vstack((
+            combo,
+            button(t.translate("main_execute_button")).on_click({
+                let t = t.clone();
+                let set = set_output.clone();
+                let idx = selected_idx;
+                let features = features;
+                move || {
+                    let result = if idx >= 0 && (idx as usize) < features.len() {
+                        let sel = &features[idx as usize];
+                        if *sel == t.translate("uninstall_for_all_users_in_dism") {
+                            uninstallation_feature::uninstall_for_all_users_in_dism(&t)
+                        } else if *sel == t.translate("uninstall_for_all_users") {
+                            uninstallation_feature::uninstall_for_all_users(&t)
+                        } else if *sel == t.translate("uninstall_for_current_user") {
+                            uninstallation_feature::uninstall_for_current_user(&t)
+                        } else if *sel == t.translate("uninstall_pc_manager_beta") {
+                            uninstallation_feature::uninstall_pc_manager_beta(&t)
+                        } else if *sel == t.translate("remove_microsoft_edge_webview2_folder") {
+                            uninstallation_feature::remove_edge_webview2_folder(&t)
+                        } else {
+                            t.translate("select_function")
+                        }
                     } else {
                         t.translate("select_function")
-                    }
-                } else {
-                    t.translate("select_function")
-                };
-                set.call(result);
-            }
-        }),
+                    };
+                    set.call(result);
+                }
+            }),
+        ))
+            .spacing(8.0)
+            .grid_row(1),
+        if !output_text.is_empty() {
+            grid((
+                scroll_viewer(text_block(output_text).font_family("Consolas"))
+                    .height(200.0)
+                    .grid_row(1),
+            ))
+                .rows([GridLength::Auto, GridLength::Star(1.0)])
+                .columns([GridLength::Star(1.0)])
+                .grid_row(2)
+        } else {
+            grid(()).grid_row(2)
+        },
     ))
-    .spacing(8.0)
-    .padding(Thickness::uniform(16.0))
-    .into()
+        .rows([GridLength::Auto, GridLength::Auto, GridLength::Star(1.0)])
+        .columns([GridLength::Star(1.0)])
+        .row_spacing(32.0);
+
+    border(root)
+        .padding(Thickness {
+            left: 36.0,
+            top: 40.0,
+            right: 36.0,
+            bottom: 36.0,
+        })
+        .into()
 }
 
 fn other_page(
     t: &Translator,
     set_output: &SetState<String>,
+    output_text: &str,
     selected_idx: i32,
     set_idx: &SetState<i32>,
 ) -> Element {
@@ -345,46 +472,76 @@ fn other_page(
             move |i: i32| set.call(i)
         });
 
-    vstack((
-        text_block(t.translate("other_project"))
-            .font_size(20.0)
-            .bold(),
-        combo,
-        button(t.translate("main_execute_button")).on_click({
-            let t = t.clone();
-            let set = set_output.clone();
-            let idx = selected_idx;
-            let features = features;
-            move || {
-                let result = if idx >= 0 && (idx as usize) < features.len() {
-                    let sel = &features[idx as usize];
-                    if *sel == t.translate("view_installed_antivirus") {
-                        other_feature::view_installed_antivirus(&t)
-                    } else if *sel == t.translate("developer_options") {
-                        other_feature::developer_options(&t)
-                    } else if *sel == t.translate("repair_edge_wv2_setup") {
-                        other_feature::repair_edge_wv2_setup(&t)
-                    } else if *sel == t.translate("pc_manager_docs") {
-                        other_feature::pc_manager_docs(&t)
-                    } else if *sel == t.translate("restart_pc_manager_service") {
-                        other_feature::restart_pc_manager_service(&t)
-                    } else if *sel == t.translate("switch_pc_manager_region") {
-                        other_feature::switch_pc_manager_region(&t)
-                    } else if *sel == t.translate("compute_files_hash") {
-                        other_feature::compute_files_hash(&t)
-                    } else if *sel == t.translate("get_pc_manager_dependencies_version") {
-                        other_feature::get_pc_manager_dependencies_version(&t)
+    let root = grid((
+        vstack((
+            text_block(t.translate("other_project"))
+                .font_size(28.0)
+                .bold(),
+        ))
+            .spacing(8.0)
+            .grid_row(0),
+        vstack((
+            combo,
+            button(t.translate("main_execute_button")).on_click({
+                let t = t.clone();
+                let set = set_output.clone();
+                let idx = selected_idx;
+                let features = features;
+                move || {
+                    let result = if idx >= 0 && (idx as usize) < features.len() {
+                        let sel = &features[idx as usize];
+                        if *sel == t.translate("view_installed_antivirus") {
+                            other_feature::view_installed_antivirus(&t)
+                        } else if *sel == t.translate("developer_options") {
+                            other_feature::developer_options(&t)
+                        } else if *sel == t.translate("repair_edge_wv2_setup") {
+                            other_feature::repair_edge_wv2_setup(&t)
+                        } else if *sel == t.translate("pc_manager_docs") {
+                            other_feature::pc_manager_docs(&t)
+                        } else if *sel == t.translate("restart_pc_manager_service") {
+                            other_feature::restart_pc_manager_service(&t)
+                        } else if *sel == t.translate("switch_pc_manager_region") {
+                            other_feature::switch_pc_manager_region(&t)
+                        } else if *sel == t.translate("compute_files_hash") {
+                            other_feature::compute_files_hash(&t)
+                        } else if *sel == t.translate("get_pc_manager_dependencies_version") {
+                            other_feature::get_pc_manager_dependencies_version(&t)
+                        } else {
+                            t.translate("select_function")
+                        }
                     } else {
                         t.translate("select_function")
-                    }
-                } else {
-                    t.translate("select_function")
-                };
-                set.call(result);
-            }
-        }),
+                    };
+                    set.call(result);
+                }
+            }),
+        ))
+            .spacing(8.0)
+            .grid_row(1),
+        if !output_text.is_empty() {
+            grid((
+                scroll_viewer(text_block(output_text).font_family("Consolas"))
+                    .height(200.0)
+                    .grid_row(1),
+            ))
+                .rows([GridLength::Auto, GridLength::Star(1.0)])
+                .columns([GridLength::Star(1.0)])
+                .grid_row(2)
+        } else {
+            grid(()).grid_row(2)
+        },
     ))
-    .spacing(8.0)
-    .padding(Thickness::uniform(16.0))
-    .into()
+        .rows([GridLength::Auto, GridLength::Auto, GridLength::Star(1.0)])
+        .columns([GridLength::Star(1.0)])
+        .row_spacing(32.0);
+
+    border(root)
+        .padding(Thickness {
+            left: 36.0,
+            top: 40.0,
+            right: 36.0,
+            bottom: 36.0,
+        })
+        .into()
 }
+
