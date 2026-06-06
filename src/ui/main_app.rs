@@ -4,13 +4,23 @@ use crate::features::{installation_feature, main_feature, other_feature, uninsta
 use crate::translator::Translator;
 use crate::utils::{admin, system};
 
-fn nav_tag(t: &Translator) -> Vec<(String, String)> {
+fn nav_items(t: &Translator) -> Vec<NavViewItem> {
     vec![
-        ("home".into(), t.translate("home_page")),
-        ("main".into(), t.translate("main_project")),
-        ("install".into(), t.translate("install_project")),
-        ("uninstall".into(), t.translate("uninstall_project")),
-        ("other".into(), t.translate("other_project")),
+        NavViewItem::new(t.translate("home_page"))
+            .tag("home")
+            .icon(SymbolGlyph::Home),
+        NavViewItem::new(t.translate("main_project"))
+            .tag("main")
+            .icon(SymbolGlyph::Setting),
+        NavViewItem::new(t.translate("install_project"))
+            .tag("install")
+            .icon(SymbolGlyph::Download),
+        NavViewItem::new(t.translate("uninstall_project"))
+            .tag("uninstall")
+            .icon(SymbolGlyph::Delete),
+        NavViewItem::new(t.translate("other_project"))
+            .tag("other")
+            .icon(SymbolGlyph::More),
     ]
 }
 
@@ -22,6 +32,7 @@ pub fn app(cx: &mut RenderCx) -> Element {
     let (install_idx, set_install_idx) = cx.use_state(0i32);
     let (uninstall_idx, set_uninstall_idx) = cx.use_state(0i32);
     let (other_idx, set_other_idx) = cx.use_state(0i32);
+    let (is_pane_open, set_pane_open) = cx.use_state(true);
 
     let version_text = {
         let v = system::get_pc_manager_version();
@@ -37,62 +48,71 @@ pub fn app(cx: &mut RenderCx) -> Element {
     let system_req = system::check_system_requirements(&translator);
     let is_admin = admin::is_administrator();
 
-    let nav_items: Vec<NavViewItem> = nav_tag(&translator)
-        .into_iter()
-        .map(|(tag, label)| NavViewItem::new(label).tag(tag))
-        .collect();
+    let nav_items = nav_items(&translator);
 
-    let nav_view = NavigationView::new(
-        nav_items.clone(),
-        match nav_tag_val.as_str() {
-            "main" => main_page(
-                &translator,
-                &set_output_text,
-                main_idx,
-                &set_main_idx,
-            ),
-            "install" => install_page(
-                &translator,
-                &set_output_text,
-                install_idx,
-                &set_install_idx,
-            ),
-            "uninstall" => uninstall_page(
-                &translator,
-                &set_output_text,
-                uninstall_idx,
-                &set_uninstall_idx,
-            ),
-            "other" => other_page(
-                &translator,
-                &set_output_text,
-                other_idx,
-                &set_other_idx,
-            ),
-            _ => home_page(
-                &translator,
-                &version_text,
-                &system_req,
-                is_admin,
-                &output_text,
-            ),
-        },
-    )
-    .selected_tag(&*nav_tag_val)
-    .on_selection_changed({
-        let set = set_nav_tag;
-        move |tag: String| set.call(tag)
-    })
-    .settings_visible(false);
+    let content = match nav_tag_val.as_str() {
+        "main" => main_page(
+            &translator,
+            &set_output_text,
+            main_idx,
+            &set_main_idx,
+        ),
+        "install" => install_page(
+            &translator,
+            &set_output_text,
+            install_idx,
+            &set_install_idx,
+        ),
+        "uninstall" => uninstall_page(
+            &translator,
+            &set_output_text,
+            uninstall_idx,
+            &set_uninstall_idx,
+        ),
+        "other" => other_page(
+            &translator,
+            &set_output_text,
+            other_idx,
+            &set_other_idx,
+        ),
+        _ => home_page(
+            &translator,
+            &version_text,
+            &system_req,
+            is_admin,
+            &output_text,
+        ),
+    };
 
-    vstack((
-        TitleBar::new(format!(
-            "MSPCManagerHelper Beta v0.3.0{}",
-            if is_admin { " (Administrator)" } else { "" }
-        )),
-        nav_view,
+    let title_bar = TitleBar::new(format!(
+        "MSPCManagerHelper Beta v0.3.0{}",
+        if is_admin { " (Administrator)" } else { "" }
     ))
-    .into()
+        .pane_toggle_button_visible(true)
+        .back_button_visible(false)
+        .on_pane_toggle_requested({
+            let set = set_pane_open;
+            move || set.call(!is_pane_open)
+        })
+        .tall(true);
+
+    let nav_view = NavigationView::new(nav_items, content)
+        .selected_tag(&*nav_tag_val)
+        .on_selection_changed({
+            let set = set_nav_tag;
+            move |tag: String| set.call(tag)
+        })
+        .pane_display_mode(NavViewPaneDisplayMode::Left)
+        .pane_open(is_pane_open)
+        .pane_toggle_button_visible(false)
+        .back_button_visible(false)
+        .settings_visible(false)
+        .font_family("Segoe UI Variable");
+
+    grid((title_bar.grid_row(0), nav_view.grid_row(1)))
+        .rows([GridLength::Auto, GridLength::Star(1.0)])
+        .columns([GridLength::Star(1.0)])
+        .into()
 }
 
 fn home_page(

@@ -12,6 +12,7 @@ fn main() -> Result<()> {
 
     App::new()
         .title("MSPCManagerHelper Beta v0.3.0")
+        .backdrop(Backdrop::Mica)
         .inner_size(960.0, 540.0)
         .render(ui::main_app::app)
 }

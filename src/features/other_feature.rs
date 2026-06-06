@@ -167,7 +167,7 @@ pub fn compute_files_hash(t: &Translator) -> String {
             let sha256 = sha256::digest(&content);
 
             result.push_str(&format!("MD5:\n{}\n\n", md5));
-            result.push_str(&format!("SHA1:\n{:x}\n\n", sha1));
+            result.push_str(&format!("SHA1:\n{}\n\n", sha1.iter().map(|b| format!("{:02x}", b)).collect::<String>()));
             result.push_str(&format!("SHA256:\n{}\n\n", sha256));
         }
     }

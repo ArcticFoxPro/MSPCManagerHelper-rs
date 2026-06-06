@@ -396,6 +396,7 @@
     "run_as_administrator": "以系統管理員身分執行",
     "run_as_administrator_error": "以系統管理員身分執行失敗",
 
+    "home_page": "首页",
     "main_project": "主要項目",
     "install_project": "安裝項目",
     "uninstall_project": "解除安裝項目",

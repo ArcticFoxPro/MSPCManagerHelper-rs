@@ -396,6 +396,7 @@
     "run_as_administrator": "Run as Administrator",
     "run_as_administrator_error": "Failed to run as administrator.",
 
+    "home_page": "Home",
     "main_project": "Main Project",
     "install_project": "Install Project",
     "uninstall_project": "Uninstall Project",
