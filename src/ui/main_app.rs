@@ -139,6 +139,29 @@ fn home_page(
     is_admin: bool,
     output_text: &str,
 ) -> Element {
+    let admin_button = if !is_admin {
+        vstack((
+            button(t.translate("run_as_administrator")).on_click({
+                move || {
+                    use std::env;
+                    use crate::utils::admin;
+
+                    let exe_path = env::current_exe()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
+
+                    admin::run_as_administrator(&exe_path);
+                    std::process::exit(0);
+                }
+            }),
+        ))
+            .spacing(8.0)
+            .grid_row(1)
+    } else {
+        vstack(()).grid_row(1)
+    };
+
     let root = grid((
         vstack((
             text_block(t.translate("home_page")).font_size(28.0).bold(),
@@ -151,6 +174,7 @@ fn home_page(
             .spacing(8.0)
             .grid_row(0),
         text_block(system_req).grid_row(1),
+        admin_button.grid_row(2),
         if !output_text.is_empty() {
             grid((
                 scroll_viewer(text_block(output_text).font_family("Consolas"))
@@ -160,13 +184,14 @@ fn home_page(
                 .rows([GridLength::Auto, GridLength::Star(1.0)])
                 .columns([GridLength::Star(1.0)])
                 .row_spacing(8.0)
-                .grid_row(2)
+                .grid_row(3)
         } else {
-            grid(()).grid_row(2)
+            grid(()).grid_row(3)
         },
     ))
         .rows([
             GridLength::Auto,      // 标题区
+            GridLength::Auto,      // 管理员按钮区
             GridLength::Auto,      // 系统信息区
             GridLength::Star(1.0), // 输出区
         ])
