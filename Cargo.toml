@@ -27,6 +27,7 @@ dirs = "6"
 
 [build-dependencies]
 windows-reactor-setup = { git = "https://github.com/microsoft/windows-rs", branch = "master" }
+winres = "0.1"
 
 [profile.release]
 opt-level = "s"
